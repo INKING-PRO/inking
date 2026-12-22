@@ -1,0 +1,22 @@
+{
+  "name": "@krakink/indexer",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "ponder dev -p 5010",
+    "start": "ponder start -p 5010",
+    "codegen": "ponder codegen",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@krakink/shared": "0.1.0",
+    "hono": "4.13.27",
+    "ponder": "0.18.10",
+    "viem": "2.58.10"
+  },
+  "devDependencies": {
+    "@types/node": "20.19.43",
+    "typescript": "5.9.3"
+  }
+}

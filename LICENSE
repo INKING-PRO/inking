@@ -1,0 +1,14 @@
+Copyright (c) 2026 INKING (https://inking.pro). All rights reserved.
+
+This repository is published so that anyone can read, review and verify the code behind INKING and its contracts
+on Ink mainnet. Reading the code and checking it against the verified contracts on-chain is welcome.
+
+No license is granted to copy, modify, merge, publish, distribute, sublicense, sell or deploy this code, or any
+substantial part of it, in any form, without prior written permission from INKING. For permission, write to
+dev@inking.pro.
+
+Third-party libraries used by this project (for example OpenZeppelin, Uniswap v4, Solmate, forge-std, Next.js,
+wagmi, viem and Ponder) remain under their own licenses.
+
+THE CODE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED. IN NO EVENT SHALL INKING BE LIABLE
+FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY ARISING FROM OR IN CONNECTION WITH THE CODE OR ITS USE.

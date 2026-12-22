@@ -1,0 +1,158 @@
+/* Wallet button, transaction notes, stretched card links, feed "load more" and stake max buttons.
+   Colours come from the tokens in globals.css. */
+
+/* ---------- Notes under forms (TxNote) ---------- */
+
+.hint.is-error {
+  padding: 9px 12px;
+  border-radius: 10px;
+  background: var(--down-soft);
+  color: #a3262a;
+  font-weight: 550;
+}
+
+.hint.is-warn {
+  color: #9a5b00;
+  font-weight: 550;
+}
+
+/* A darker green than --up, so small text keeps 4.5:1 on white. */
+.hint.is-done {
+  color: #0b7a4c;
+  font-weight: 600;
+}
+
+.tx-link {
+  color: var(--royal);
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  white-space: nowrap;
+}
+
+/* ---------- Wallet button ---------- */
+
+.connect-eth {
+  color: var(--text-3);
+}
+
+/* ETH stays in the wallet popover on narrow headers; the button keeps its room. */
+@media (max-width: 1340px) {
+  .connect-eth {
+    display: none;
+  }
+}
+
+@media (max-width: 640px) {
+  .connect-bal {
+    display: none;
+  }
+}
+
+/* "Switch to Ink" keeps its words on phones, unlike "Connect wallet". */
+.connect-switch {
+  color: #9a5b00;
+  background: #fff6e5;
+}
+
+.wallet-bals {
+  display: grid;
+  gap: 4px;
+  padding: 2px 2px 6px;
+}
+
+.wallet-bals > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 14.5px;
+}
+
+.wallet-bals dt {
+  color: var(--text-3);
+}
+
+.wallet-bals dd {
+  font-weight: 600;
+}
+
+.pop .wallet-hint {
+  color: var(--text-3);
+  font-size: 13.5px;
+}
+
+.pop .wallet-err {
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: var(--down-soft);
+  color: #a3262a;
+  font-size: 13.5px;
+  font-weight: 550;
+}
+
+.pop-item:disabled {
+  opacity: 0.5;
+  cursor: progress;
+}
+
+/* ---------- Cards that are links (coin card, trending card) ----------
+   The card is a plain box. Its name link stretches over the whole card with ::after, and buttons inside
+   (the star) sit above that layer, so there is never a button inside a link. */
+
+.has-stretch {
+  position: relative;
+}
+
+.has-stretch .stretch {
+  display: block;
+  min-width: 0;
+}
+
+.has-stretch .stretch::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  border-radius: inherit;
+}
+
+.has-stretch .star {
+  position: relative;
+  z-index: 2;
+}
+
+.has-stretch .stretch:focus-visible {
+  outline: none;
+}
+
+.has-stretch:has(.stretch:focus-visible) {
+  outline: 2px solid var(--royal);
+  outline-offset: 2px;
+}
+
+/* ---------- Feed ---------- */
+
+.feed-note {
+  padding: 8px 14px;
+  border-bottom: 1px solid var(--line-2);
+  color: var(--text-3);
+  font-size: 14px;
+}
+
+/* ---------- Stake ---------- */
+
+.stake-max {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+}
+
+/* Balance and wallet button on one line, the balance never wrapping above the button. */
+.connect {
+  display: flex;
+  align-items: center;
+}
+
+.connect-bal {
+  white-space: nowrap;
+}

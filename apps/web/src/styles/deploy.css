@@ -1,0 +1,179 @@
+/* ---------- Owner's deploy page (localhost only) ---------- */
+
+.dp {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 14px;
+  max-width: 860px;
+  padding-block: 20px 56px;
+}
+
+.dp-sec {
+  display: grid;
+  gap: 12px;
+  padding: 18px 20px;
+}
+
+.dp-sec h2 {
+  font-size: 18px;
+  font-weight: 700;
+}
+
+.dp-choice {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.dp-choice button {
+  display: grid;
+  gap: 4px;
+  padding: 14px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--surface);
+  text-align: left;
+  transition: border-color 160ms ease;
+}
+
+.dp-choice button.on {
+  border-color: var(--royal);
+  background: var(--royal-soft);
+}
+
+.dp-choice small,
+.dp-note {
+  color: var(--text-2);
+  font-size: 14px;
+}
+
+.dp-kv {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 6px 14px;
+  align-items: center;
+}
+
+.dp-kv span {
+  color: var(--text-2);
+}
+
+.dp-kv b {
+  overflow-wrap: anywhere;
+}
+
+.dp-kv .btn,
+.dp-kv .dp-warn {
+  grid-column: 1 / -1;
+  justify-self: start;
+}
+
+.dp-wallets {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.dp-warn {
+  color: var(--down);
+  font-weight: 600;
+}
+
+.dp-ok {
+  color: var(--up);
+  font-weight: 700;
+}
+
+.dp-steps {
+  display: grid;
+  gap: 2px;
+}
+
+.dp-steps li {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 0;
+  border-top: 1px solid var(--line);
+}
+
+.dp-steps small {
+  display: block;
+  color: var(--text-3);
+  overflow-wrap: anywhere;
+}
+
+.dp-dot {
+  width: 10px;
+  height: 10px;
+  border: 2px solid var(--line);
+  border-radius: 50%;
+}
+
+.dp-steps li[data-state='sign'] .dp-dot,
+.dp-steps li[data-state='wait'] .dp-dot {
+  border-color: var(--royal);
+  background: var(--royal-soft);
+}
+
+.dp-steps li[data-state='done'] .dp-dot {
+  border-color: var(--up);
+  background: var(--up);
+}
+
+.dp-steps li[data-state='fail'] .dp-dot {
+  border-color: var(--down);
+  background: var(--down);
+}
+
+.dp-state {
+  color: var(--text-2);
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.dp-agree {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+}
+
+.dp-agree input {
+  margin-top: 4px;
+}
+
+.dp-agree b {
+  overflow-wrap: anywhere;
+}
+
+.dp-msg {
+  padding: 12px 16px;
+  border-radius: 12px;
+  background: var(--surface-2);
+  font-weight: 600;
+  white-space: pre-wrap;
+}
+
+.dp-msg.bad {
+  background: #fff1f1;
+  color: var(--down);
+}
+
+.dp-pre {
+  max-height: 360px;
+  overflow: auto;
+  padding: 12px;
+  border-radius: 10px;
+  background: #15121c;
+  color: #e9e6f0;
+  font-size: 12.5px;
+  line-height: 1.5;
+  white-space: pre-wrap;
+}
+
+@media (max-width: 640px) {
+  .dp-choice {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

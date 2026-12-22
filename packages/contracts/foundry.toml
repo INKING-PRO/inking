@@ -1,0 +1,43 @@
+[profile.default]
+src = "src"
+test = "test"
+script = "script"
+out = "out"
+libs = ["lib"]
+# v4-core v4.0.0 pins PoolManager.sol to exactly 0.8.26 and needs via_ir + cancun (transient storage).
+solc_version = "0.8.26"
+evm_version = "cancun"
+optimizer = true
+optimizer_runs = 200
+via_ir = true
+bytecode_hash = "none"
+fs_permissions = [{ access = "read-write", path = "./deployments" }]
+# Owner's machine has 4 threads; leave 2 for Windows (see ../../../../ATURAN-SELF-AUDIT.md).
+threads = 2
+remappings = [
+  "v4-core/=lib/v4-core/",
+  "solmate/=lib/v4-core/lib/solmate/",
+  "forge-std/=lib/forge-std/src/",
+  "@openzeppelin/contracts/=lib/openzeppelin-contracts/contracts/",
+]
+
+[fuzz]
+runs = 1000
+
+[invariant]
+runs = 256
+depth = 100
+fail_on_revert = false
+
+# Heavy run, once before mainnet only (ATURAN-SELF-AUDIT.md section 3.6):
+#   FOUNDRY_PROFILE=deep forge test
+[profile.deep]
+out = "out-deep"
+cache_path = "cache-deep"
+
+[profile.deep.fuzz]
+runs = 20000
+
+[profile.deep.invariant]
+runs = 10000
+depth = 100

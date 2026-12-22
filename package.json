@@ -1,0 +1,27 @@
+{
+  "name": "krakink",
+  "private": true,
+  "type": "module",
+  "workspaces": [
+    "packages/shared",
+    "apps/web",
+    "apps/indexer"
+  ],
+  "scripts": {
+    "dev": "npm run dev -w @krakink/web",
+    "typecheck": "tsc -p packages/shared && tsc -p scripts && npm run typecheck -w @krakink/web",
+    "check:ink": "tsx scripts/check-ink.ts",
+    "contracts:build": "node scripts/contracts.mjs build",
+    "contracts:test": "node scripts/contracts.mjs test",
+    "fork:deploy": "tsx scripts/fork-deploy.ts",
+    "e2e:fork": "tsx scripts/e2e-fork.ts",
+    "deploy:mainnet": "bash scripts/deploy-mainnet.sh",
+    "check:deployment": "tsx scripts/check-deployment.ts",
+    "indexer": "npm run dev -w @krakink/indexer"
+  },
+  "devDependencies": {
+    "@types/node": "20.19.43",
+    "tsx": "4.23.15",
+    "typescript": "5.9.3"
+  }
+}
