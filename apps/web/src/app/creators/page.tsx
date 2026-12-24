@@ -14,7 +14,7 @@ import { CrownMeter } from '@/components/Market';
 import type { SeriesPoint, TokenRow } from '@/lib/api';
 import { usd, usdShort } from '@/lib/format';
 import { useApi } from '@/lib/live';
-import { deployment, LIVE } from '@/lib/net';
+import { LIVE, stackFor } from '@/lib/net';
 import { SAMPLE_CREATOR } from '@/lib/sample';
 import { useTxRunner } from '@/lib/tx';
 import { statusKind, TxNote } from '@/components/trade/TradeForm';
@@ -43,7 +43,7 @@ export default function CreatorsPage() {
       if (t.mode !== 'DIRECT' && fees.curve > 0n)
         steps.push({ label: `Claim ${t.symbol}`, address: t.curve, abi: krakCurveAbi as Abi, functionName: 'claimCreatorFees' });
       if (fees.hook > 0n)
-        steps.push({ label: `Claim ${t.symbol} (Uniswap)`, address: deployment.hook, abi: krakV4HookAbi as Abi, functionName: 'claimCreatorFees', args: [t.address] });
+        steps.push({ label: `Claim ${t.symbol} (Uniswap)`, address: stackFor(t).hook, abi: krakV4HookAbi as Abi, functionName: 'claimCreatorFees', args: [t.address] });
     }
     run(steps).then((r) => r && refetch());
   }

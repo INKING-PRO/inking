@@ -8,7 +8,7 @@ import { thresholdOf } from '@/lib/amount';
 import type { Holder, Portfolio, TokenRow, TradeRow } from '@/lib/api';
 import { ago, price, short, tokens, usd } from '@/lib/format';
 import { useApi } from '@/lib/live';
-import { deployment, LIVE } from '@/lib/net';
+import { LIVE, stackFor } from '@/lib/net';
 import { SAMPLE_CREATOR, sampleClaimable } from '@/lib/sample';
 import { CrownMark } from './brand/Crown';
 import { Icon } from './Icons';
@@ -59,7 +59,7 @@ export function useCreatorFees(coins: TokenRow[]) {
   const at: { curve?: number; hook: number }[] = [];
   for (const t of coins) {
     const curve = t.mode === 'DIRECT' ? undefined : contracts.push({ address: t.curve, abi: krakCurveAbi as Abi, functionName: 'creatorFees' }) - 1;
-    const hook = contracts.push({ address: deployment.hook, abi: krakV4HookAbi as Abi, functionName: 'creatorFees', args: [t.address] }) - 1;
+    const hook = contracts.push({ address: stackFor(t).hook, abi: krakV4HookAbi as Abi, functionName: 'creatorFees', args: [t.address] }) - 1;
     at.push({ curve, hook });
   }
   const { data: reads, refetch } = useReadContracts({

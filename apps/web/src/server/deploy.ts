@@ -8,6 +8,8 @@ import { homedir } from 'node:os';
 import { join } from 'node:path';
 
 export type DeployNetwork = 'ink' | 'fork';
+/** full = the whole stack (DeployKrak.s.sol); direct2 = a second Direct stack beside an existing one (DeployDirectV2.s.sol). */
+export type DeployKind = 'full' | 'direct2';
 
 export const NETWORKS: Record<DeployNetwork, { chainId: number; rpc: string; explorer: string | null }> = {
   ink: { chainId: 57073, rpc: process.env.KRAK_DEPLOY_RPC || 'https://rpc-gel.inkonchain.com', explorer: 'https://explorer.inkonchain.com' },
@@ -19,6 +21,7 @@ export const NETWORKS: Record<DeployNetwork, { chainId: number; rpc: string; exp
 const ROOT = join(/*turbopackIgnore: true*/ process.cwd(), '..', '..');
 export const CONTRACTS = join(/*turbopackIgnore: true*/ ROOT, 'packages', 'contracts');
 const SHARED_INK = join(/*turbopackIgnore: true*/ ROOT, 'packages', 'shared', 'src', 'deployments', 'ink.json');
+const SHARED_FORK = join(/*turbopackIgnore: true*/ ROOT, 'packages', 'shared', 'src', 'deployments', 'fork.json');
 const FORGE = join(/*turbopackIgnore: true*/ homedir(), '.foundry', 'bin', process.platform === 'win32' ? 'forge.exe' : 'forge');
 
 /** The plan for one wallet: the simulated transactions, in order, from a known starting nonce. */
@@ -37,6 +40,8 @@ export type PlannedTx = {
 };
 export type Plan = {
   network: DeployNetwork;
+  /** Missing in plans saved before Direct v2: those are 'full'. */
+  kind?: DeployKind;
   chainId: number;
   sender: `0x${string}`;
   startNonce: number;
@@ -86,6 +91,16 @@ async function rpc<T>(url: string, method: string, params: unknown[]): Promise<T
   return j.result as T;
 }
 
+/** The deployment the web reads for `network` (ink.json, or the fork's fork.json), or null when there is none. */
+export async function baseDeployment(network: DeployNetwork): Promise<Record<string, unknown> | null> {
+  try {
+    const d = JSON.parse(await readFile(network === 'ink' ? SHARED_INK : SHARED_FORK, 'utf8')) as Record<string, unknown>;
+    return d.chainId === NETWORKS[network].chainId && isAddress(d.factory) ? d : null;
+  } catch {
+    return null;
+  }
+}
+
 const LABELS: Record<string, string> = {
   KrakCurve: 'Curve template',
   KrakV4Migrator: 'Migrator (moves a crowned coin to Uniswap)',
@@ -97,8 +112,18 @@ const LABELS: Record<string, string> = {
 
 let busy = false;
 
-/** Simulates the full deploy for `sender` on the chosen network (no transaction is sent) and keeps the plan. */
-export async function prepare(network: DeployNetwork, sender: `0x${string}`, owner: `0x${string}`, treasury: `0x${string}`): Promise<Plan> {
+/**
+ * Simulates a deploy for `sender` on the chosen network (no transaction is sent) and keeps the plan. `full` deploys the
+ * whole stack for `owner` and `treasury`; `direct2` adds the second Direct stack to the deployment the web already
+ * reads (its factory keeps its owner and treasury, so those two are taken from it).
+ */
+export async function prepare(
+  network: DeployNetwork,
+  sender: `0x${string}`,
+  owner: `0x${string}`,
+  treasury: `0x${string}`,
+  kind: DeployKind = 'full',
+): Promise<Plan> {
   if (busy) throw new Error('A simulation is already running. Wait for it to finish.');
   busy = true;
   try {
@@ -107,15 +132,20 @@ export async function prepare(network: DeployNetwork, sender: `0x${string}`, own
     if (chainId !== net.chainId) throw new Error(`${net.rpc} is chain ${chainId}, expected ${net.chainId}.`);
     const startNonce = parseInt(await rpc<string>(net.rpc, 'eth_getTransactionCount', [sender, 'latest']), 16);
     const out = `deployments/plan-${chainId}.json`;
-    const res = await run(
-      FORGE,
-      ['script', 'script/DeployKrak.s.sol', '--rpc-url', net.rpc, '--sender', sender],
-      { KRAK_OWNER: owner, KRAK_TREASURY: treasury, KRAK_OUT: out },
-      CONTRACTS,
-      15 * 60_000,
-    );
+    let script = 'DeployKrak.s.sol';
+    let env: Record<string, string> = { KRAK_OWNER: owner, KRAK_TREASURY: treasury, KRAK_OUT: out };
+    if (kind === 'direct2') {
+      const base = await baseDeployment(network);
+      if (!base) throw new Error('There is no deployment to add Direct v2 to on this network.');
+      if (base.direct2) throw new Error('This deployment already has Direct v2.');
+      script = 'DeployDirectV2.s.sol';
+      env = { KRAK_FACTORY: String(base.factory), KRAK_POOL_MANAGER: String(base.poolManager), KRAK_OUT: out };
+      owner = base.owner as `0x${string}`;
+      treasury = base.treasury as `0x${string}`;
+    }
+    const res = await run(FORGE, ['script', `script/${script}`, '--rpc-url', net.rpc, '--sender', sender], env, CONTRACTS, 15 * 60_000);
     if (res.code !== 0) throw new Error(`Simulation failed:\n${res.out.slice(-3000)}`);
-    const dry = JSON.parse(await readFile(join(/*turbopackIgnore: true*/ CONTRACTS, 'broadcast', 'DeployKrak.s.sol', String(chainId), 'dry-run', 'run-latest.json'), 'utf8')) as {
+    const dry = JSON.parse(await readFile(join(/*turbopackIgnore: true*/ CONTRACTS, 'broadcast', script, String(chainId), 'dry-run', 'run-latest.json'), 'utf8')) as {
       transactions: {
         transactionType: 'CREATE' | 'CREATE2' | 'CALL';
         contractName: string;
@@ -145,7 +175,7 @@ export async function prepare(network: DeployNetwork, sender: `0x${string}`, own
     });
     if (txs[0]?.nonce !== startNonce || txs.some((t, i) => t.nonce !== startNonce + i)) throw new Error('The simulated nonces do not follow the wallet nonce. Try again.');
     const estimate = /Estimated amount required: ([0-9.]+ ETH)/.exec(res.out)?.[1] ?? '';
-    const plan: Plan = { network, chainId, sender, startNonce, owner, treasury, txs, deployment, estimate, preparedAt: Date.now() };
+    const plan: Plan = { network, kind, chainId, sender, startNonce, owner, treasury, txs, deployment, estimate, preparedAt: Date.now() };
     await mkdir(join(/*turbopackIgnore: true*/ CONTRACTS, 'deployments'), { recursive: true });
     await writeFile(pendingFile(chainId), JSON.stringify(plan, null, 2));
     return plan;
@@ -175,7 +205,14 @@ export async function finish(network: DeployNetwork): Promise<{ ok: boolean; sav
     const code = await settle(() => rpc<string>(net.rpc, 'eth_getCode', [t.address, 'latest']), (c) => !!c && c !== '0x');
     if (!code || code === '0x') throw new Error(`${t.contractName} has no code at ${t.address}.`);
   }
-  const json = JSON.stringify(plan.deployment, null, 2) + '\n';
+  // Direct v2 joins the deployment it was added to, under `direct2`; a full deploy is the whole file.
+  let full: Record<string, unknown> = plan.deployment;
+  if (plan.kind === 'direct2') {
+    const base = await baseDeployment(network);
+    if (!base) throw new Error('The deployment Direct v2 was added to is missing.');
+    full = { ...base, direct2: plan.deployment };
+  }
+  const json = JSON.stringify(full, null, 2) + '\n';
   // Mainnet: the file the web, the indexer and the server package read. Rehearsal: a separate file, never fork.json.
   const saved = network === 'ink' ? SHARED_INK : join(/*turbopackIgnore: true*/ CONTRACTS, 'deployments', 'rehearsal-31337.json');
   await writeFile(saved, json);

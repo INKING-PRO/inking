@@ -105,11 +105,13 @@ contract KrakDirectLauncher is IUnlockCallback, ReentrancyGuardTransient {
         hook = hook_;
     }
 
-    /// @notice Starting market cap of `tier` in quote units: 0 = 10,000, 1 = 15,000 (the default), 2 = 25,000.
+    /// @notice Starting market cap of `tier` in quote units: 0 = 3,000, 1 = 5,000 (the default), 2 = 10,000.
+    /// @dev Version 2 (2026-12-24). The first Direct launcher on Ink mainnet offered 10,000 / 15,000 / 25,000; its coins
+    ///      keep trading through its own hook and staking contract.
     function startMarketCap(uint8 tier) public view returns (uint256) {
-        if (tier == 0) return 10_000 * quoteUnit;
-        if (tier == 1) return 15_000 * quoteUnit;
-        if (tier == 2) return 25_000 * quoteUnit;
+        if (tier == 0) return 3_000 * quoteUnit;
+        if (tier == 1) return 5_000 * quoteUnit;
+        if (tier == 2) return 10_000 * quoteUnit;
         revert BadTier(tier);
     }
 

@@ -93,6 +93,13 @@ const ours: [string, Address | undefined][] = [
   ['KrakFlexStake', d.stake],
   ['KrakV4Hook', d.hook],
   ['KrakDirectLauncher', d.directLauncher],
+  ...(d.direct2
+    ? ([
+        ['KrakDirectLauncher v2', d.direct2.directLauncher],
+        ['KrakV4Hook v2', d.direct2.hook],
+        ['KrakFlexStake v2', d.direct2.stake],
+      ] as [string, Address][])
+    : []),
 ];
 for (const [name, a] of ours) {
   if (!a) {
@@ -109,8 +116,10 @@ add('poolManager = official Uniswap v4', same(d.poolManager, inkMainnetAddresses
 add('tydroPool = official Tydro pool', same(d.tydroPool, inkMainnetAddresses.tydro.pool.address) ? 'ok' : 'fail', d.tydroPool);
 
 // 3. Hook address carries exactly its permission bits.
-const bits = BigInt(d.hook) & ALL_HOOK_MASK;
-add('hook address permission bits', bits === HOOK_FLAGS ? 'ok' : 'fail', `0x${bits.toString(16)} (want 0x${HOOK_FLAGS.toString(16)})`);
+for (const [label, h] of [['hook', d.hook], ...(d.direct2 ? [['hook v2', d.direct2.hook]] : [])] as [string, Address][]) {
+  const bits = BigInt(h) & ALL_HOOK_MASK;
+  add(`${label} address permission bits`, bits === HOOK_FLAGS ? 'ok' : 'fail', `0x${bits.toString(16)} (want 0x${HOOK_FLAGS.toString(16)})`);
+}
 
 // 4. Factory settings.
 await expectEq('factory.owner = deployment owner', d.factory, factoryAbi, 'owner', d.owner);
@@ -122,8 +131,8 @@ await expectEq('factory.quoteUnit = 1e6 (USDC)', d.factory, factoryAbi, 'quoteUn
 await expectEq('factory.curveImplementation', d.factory, factoryAbi, 'curveImplementation', d.curveImplementation);
 await expectEq('factory.migrator', d.factory, factoryAbi, 'migrator', d.migrator);
 await expectEq('factory.tydroPool', d.factory, factoryAbi, 'tydroPool', d.tydroPool);
-await expectEq('factory.graduationThreshold = $50,000', d.factory, factoryAbi, 'graduationThreshold', 50_000_000_000n);
-for (const fn of ['minTrade', 'launchFee', 'yieldPaused'] as const) {
+// The owner sets the crown target for new launches (1,000 to 100,000,000 USDC): shown, not judged.
+for (const fn of ['graduationThreshold', 'minTrade', 'launchFee', 'yieldPaused'] as const) {
   const v = await read<bigint | boolean>(d.factory, factoryAbi, fn);
   add(`factory.${fn}`, v === undefined ? 'unknown' : 'note', String(v));
 }
@@ -148,9 +157,29 @@ if (d.directLauncher) {
   await expectEq('direct.factory', d.directLauncher, directAbi, 'factory', d.factory);
   await expectEq('direct.poolManager', d.directLauncher, directAbi, 'poolManager', d.poolManager);
   await expectEq('direct.quoteAsset', d.directLauncher, directAbi, 'quoteAsset', d.quote);
-  await expectEq('direct tier $10K', d.directLauncher, directAbi, 'startMarketCap', 10_000_000_000n, [0]);
-  await expectEq('direct tier $15K', d.directLauncher, directAbi, 'startMarketCap', 15_000_000_000n, [1]);
-  await expectEq('direct tier $25K', d.directLauncher, directAbi, 'startMarketCap', 25_000_000_000n, [2]);
+  // The first launcher on Ink mainnet opens at $10K / $15K / $25K; one built from today's source at $3K / $5K / $10K.
+  const tiers = await Promise.all([0, 1, 2].map((i) => read<bigint>(d.directLauncher!, directAbi, 'startMarketCap', [i])));
+  add('direct tiers', tiers.some((t) => t === undefined) ? 'unknown' : 'note', tiers.map((t) => `$${Number((t ?? 0n) / 1_000_000n).toLocaleString('en-US')}`).join(' / '));
+}
+
+// 6b. The second Direct stack: its own hook and staking, on the same factory, no migrator, $3K / $5K / $10K.
+if (d.direct2) {
+  const v2 = d.direct2;
+  await expectEq('direct v2.hook', v2.directLauncher, directAbi, 'hook', v2.hook);
+  await expectEq('direct v2.factory', v2.directLauncher, directAbi, 'factory', d.factory);
+  await expectEq('direct v2.poolManager', v2.directLauncher, directAbi, 'poolManager', d.poolManager);
+  await expectEq('direct v2.quoteAsset', v2.directLauncher, directAbi, 'quoteAsset', d.quote);
+  await expectEq('direct v2 tier $3K', v2.directLauncher, directAbi, 'startMarketCap', 3_000_000_000n, [0]);
+  await expectEq('direct v2 tier $5K', v2.directLauncher, directAbi, 'startMarketCap', 5_000_000_000n, [1]);
+  await expectEq('direct v2 tier $10K', v2.directLauncher, directAbi, 'startMarketCap', 10_000_000_000n, [2]);
+  await expectEq('hook v2.poolManager', v2.hook, hookAbi, 'poolManager', d.poolManager);
+  await expectEq('hook v2.quoteAsset', v2.hook, hookAbi, 'quoteAsset', d.quote);
+  await expectEq('hook v2.stake', v2.hook, hookAbi, 'stake', v2.stake);
+  await expectEq('hook v2.migrator = none', v2.hook, hookAbi, 'migrator', '0x0000000000000000000000000000000000000000');
+  await expectEq('hook v2.factory', v2.hook, hookAbi, 'factory', d.factory);
+  await expectEq('hook v2.directLauncher', v2.hook, hookAbi, 'directLauncher', v2.directLauncher);
+  await expectEq('stake v2.hook', v2.stake, stakeAbi, 'hook', v2.hook);
+  await expectEq('stake v2.factory', v2.stake, stakeAbi, 'factory', d.factory);
 }
 
 // 7. On mainnet the admin should be a contract (a Safe), not a plain wallet.

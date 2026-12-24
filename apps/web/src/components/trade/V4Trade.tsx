@@ -9,7 +9,7 @@ import type { TokenRow } from '@/lib/api';
 import { splitTax, taxOf } from '@/lib/curve';
 import { ethSwapStep, useEthQuote } from '@/lib/ethPay';
 import { nowSec, tokens, usd } from '@/lib/format';
-import { deployment, ext, LIVE } from '@/lib/net';
+import { deployment, ext, LIVE, stackFor } from '@/lib/net';
 import { signaturesNote, useTxRunner, type Step } from '@/lib/tx';
 import { SAMPLE_NOTE } from './CurveTrade';
 import { statusKind, TradeForm, type NoteKind, type PayWith, type QuoteRow, type Side } from './TradeForm';
@@ -38,7 +38,7 @@ export function V4Trade({ token }: { token: TokenRow }) {
   const parsed = eth ? (ethQuote.min ?? 0n) : typed;
   const poll = { refetchInterval: 4000 } as const;
 
-  const key = krakPoolKey(token.address, deployment.quote, deployment.hook);
+  const key = krakPoolKey(token.address, deployment.quote, stackFor(token).hook);
   const quoteIs0 = key.currency0.toLowerCase() === deployment.quote.toLowerCase();
   const zeroForOne = buying ? quoteIs0 : !quoteIs0;
   const inToken = buying ? deployment.quote : token.address;

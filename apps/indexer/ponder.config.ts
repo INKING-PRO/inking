@@ -2,6 +2,7 @@ import { createConfig, factory } from 'ponder';
 import { getAbiItem, zeroAddress } from 'viem';
 import {
   getDeployment,
+  hookStacks,
   krakCurveAbi,
   krakDirectLauncherAbi,
   krakFactoryAbi,
@@ -15,6 +16,11 @@ import { FORK_RPC, forkChain } from '@krakink/shared/fork';
 // KRAK_NETWORK=fork (default, local anvil fork of Ink) | ink (mainnet, once deployed).
 const network = (process.env.KRAK_NETWORK || 'fork') as KrakNetworkName;
 const d = getDeployment(network);
+// Every Direct launcher, hook and staking contract: the first stack plus the second one when it exists (same events,
+// keyed by token, so one handler serves both).
+const launchers = [d.directLauncher ?? zeroAddress, ...(d.direct2 ? [d.direct2.directLauncher] : [])];
+const hooks = hookStacks(d).map((s) => s.hook);
+const stakes = hookStacks(d).map((s) => s.stake);
 const chain =
   network === 'fork'
     ? { id: forkChain.id, rpc: process.env.KRAK_RPC || FORK_RPC, disableCache: true }
@@ -48,18 +54,18 @@ export default createConfig({
     // Direct launches (straight into a Uniswap v4 pool) and their coins' balances.
     // Always listed so the handlers type-check; a network without the launcher points at the zero address,
     // which never emits, so nothing is indexed there.
-    KrakDirectLauncher: { chain: 'krak', abi: krakDirectLauncherAbi, address: d.directLauncher ?? zeroAddress, startBlock: d.startBlock },
+    KrakDirectLauncher: { chain: 'krak', abi: krakDirectLauncherAbi, address: launchers, startBlock: d.startBlock },
     KrakDirectToken: {
       chain: 'krak',
       abi: krakTokenAbi,
       address: factory({
-        address: d.directLauncher ?? zeroAddress,
+        address: launchers,
         event: getAbiItem({ abi: krakDirectLauncherAbi, name: 'DirectLaunched' }),
         parameter: 'token',
       }),
       startBlock: d.startBlock,
     },
-    KrakV4Hook: { chain: 'krak', abi: krakV4HookAbi, address: d.hook, startBlock: d.startBlock },
-    KrakFlexStake: { chain: 'krak', abi: krakFlexStakeAbi, address: d.stake, startBlock: d.startBlock },
+    KrakV4Hook: { chain: 'krak', abi: krakV4HookAbi, address: hooks, startBlock: d.startBlock },
+    KrakFlexStake: { chain: 'krak', abi: krakFlexStakeAbi, address: stakes, startBlock: d.startBlock },
   },
 });

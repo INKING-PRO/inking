@@ -1,5 +1,5 @@
 import type { Address } from 'viem';
-import { findDeployment, ink, inkMainnetAddresses, type KrakDeployment, type KrakNetworkName } from '@krakink/shared';
+import { currentDirect, findDeployment, hookStacks, ink, inkMainnetAddresses, stackOf, type KrakDeployment, type KrakNetworkName } from '@krakink/shared';
 import { ANVIL_ACCOUNTS, forkChain } from '@krakink/shared/fork';
 
 /**
@@ -55,6 +55,13 @@ const none: KrakDeployment = {
 };
 /** Our contracts. In sample mode every address is zero and nothing reads them. */
 export const deployment: KrakDeployment = found ?? none;
+
+/** The Direct launcher that takes new launches (the newest one), with its hook and staking contract. */
+export const directNow = currentDirect(deployment);
+/** Every hook with its staking contract (the first stack, plus the second Direct stack when it exists). */
+export const hookList = hookStacks(deployment);
+/** The hook and staking contract of one coin (from its indexer row: `curve` names its curve or Direct launcher). */
+export const stackFor = (coin: { curve?: string | null }) => stackOf(deployment, coin);
 
 /** Official Ink contracts (identical on the fork). */
 export const ext = {

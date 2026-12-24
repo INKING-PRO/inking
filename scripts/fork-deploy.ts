@@ -5,7 +5,7 @@
 // Uses anvil's public test account #0 (well-known dev key, local only) as deployer, owner and treasury.
 // Writes packages/shared/src/deployments/fork.json, which the indexer and the web read.
 import { spawnSync } from 'node:child_process';
-import { copyFileSync, mkdirSync } from 'node:fs';
+import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { createTestClient, createPublicClient, http, parseAbi, parseUnits, publicActions, walletActions } from 'viem';
@@ -32,9 +32,28 @@ const r = spawnSync(
   { cwd: contracts, stdio: 'inherit', env: { ...process.env, KRAK_OUT: 'deployments/fork.json' } },
 );
 if (r.status !== 0) process.exit(r.status ?? 1);
+
+// The second Direct stack ($3K / $5K / $10K, own hook and staking) beside the first, as on Ink mainnet.
+console.log('Deploy Direct v2 ke fork...');
+const full = JSON.parse(readFileSync(out, 'utf8')) as Record<string, unknown>;
+const out2 = join(contracts, 'deployments', 'fork-direct2.json');
+const r2 = spawnSync(
+  forge,
+  ['script', 'script/DeployDirectV2.s.sol', '--rpc-url', FORK_RPC, '--broadcast', '--private-key', DEPLOYER_KEY, '--slow'],
+  {
+    cwd: contracts,
+    stdio: 'inherit',
+    env: { ...process.env, KRAK_FACTORY: String(full.factory), KRAK_POOL_MANAGER: String(full.poolManager), KRAK_OUT: 'deployments/fork-direct2.json' },
+  },
+);
+if (r2.status !== 0) process.exit(r2.status ?? 1);
+full.direct2 = JSON.parse(readFileSync(out2, 'utf8'));
+rmSync(out2, { force: true });
+const json = JSON.stringify(full, null, 2) + '\n';
+writeFileSync(out, json);
 const target = join(root, 'packages', 'shared', 'src', 'deployments');
 mkdirSync(target, { recursive: true });
-copyFileSync(out, join(target, 'fork.json'));
+writeFileSync(join(target, 'fork.json'), json);
 
 // Fund test accounts with real (forked) USDC, taken from Tydro's aUSDC contract which holds the liquidity.
 const test = createTestClient({ chain: forkChain, mode: 'anvil', transport: http(FORK_RPC) })

@@ -23,7 +23,7 @@ import {
 } from 'ponder';
 import { db, publicClients } from 'ponder:api';
 import schema from 'ponder:schema';
-import { getDeployment, krakCurveAbi, krakFlexStakeAbi, rayToApy, tydroReserveAbi, type KrakNetworkName } from '@krakink/shared';
+import { getDeployment, hookStacks, krakCurveAbi, krakFlexStakeAbi, rayToApy, stackOf, tydroReserveAbi, type KrakNetworkName } from '@krakink/shared';
 
 /**
  * Read API for the web. Shapes match apps/web/src/lib/api.ts (bigints as strings).
@@ -42,7 +42,8 @@ const SUPPLY = 1_000_000_000n * E18;
 const POOL_MANAGER = d.poolManager.toLowerCase();
 const BURN = '0x000000000000000000000000000000000000dead';
 /** Contracts that hold coins but are nobody's to sell (each coin's own curve is left out as well). */
-const CONTRACTS = [BURN, POOL_MANAGER, d.stake, d.migrator, d.hook, d.directLauncher]
+const STAKES = hookStacks(d).map((s) => s.stake.toLowerCase());
+const CONTRACTS = [BURN, POOL_MANAGER, d.migrator, d.directLauncher, d.direct2?.directLauncher, ...hookStacks(d).flatMap((s) => [s.hook, s.stake])]
   .filter((a): a is `0x${string}` => !!a)
   .map((a) => a.toLowerCase() as `0x${string}`);
 const ADDRESS_RE = /^0x[0-9a-fA-F]{40}$/;
@@ -339,7 +340,7 @@ app.get('/holders/:address', async (c) => {
             : 'curve'
           : h === POOL_MANAGER
             ? 'pool'
-            : h === d.stake.toLowerCase()
+            : STAKES.includes(h)
               ? 'staking'
               : undefined;
   return c.json(
@@ -548,11 +549,12 @@ app.get('/portfolio/:address', async (c) => {
   const tokens = ids.length ? await decorate(await db.select().from(schema.token).where(inArray(schema.token.address, ids))) : [];
   const by = new Map(tokens.map((t) => [t.address, t]));
   // Each stake keeps its own pending reward: paired before any filtering, so a missing coin cannot shift them.
+  // A coin of the second Direct launcher stakes in the second staking contract (stackOf).
   const staking = await Promise.all(
     stakes.map(async (s) => ({
       stake: s,
       pending: await client
-        .readContract({ address: d.stake, abi: krakFlexStakeAbi, functionName: 'pending', args: [s.token, who] })
+        .readContract({ address: stackOf(d, by.get(s.token) ?? {}).stake, abi: krakFlexStakeAbi, functionName: 'pending', args: [s.token, who] })
         .catch(() => 0n),
     })),
   );

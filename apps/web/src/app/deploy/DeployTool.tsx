@@ -6,6 +6,7 @@ import { ink } from 'viem/chains';
 import { forkChain } from '@krakink/shared/fork';
 import type { Plan } from '@/server/deploy';
 import { OwnerSettings } from './OwnerSettings';
+import { ProtocolFees } from './ProtocolFees';
 import '../../styles/deploy.css';
 
 type Network = 'ink' | 'fork';
@@ -44,6 +45,9 @@ export function DeployTool() {
   const [agreed, setAgreed] = useState(false);
   const [result, setResult] = useState<{ ok: boolean; saved: string; checks: string } | null>(null);
   const [verified, setVerified] = useState<{ ok: boolean; log: string } | null>(null);
+  // What to deploy: the whole stack, or the second Direct stack ($3K / $5K / $10K) beside the deployment already there.
+  const [kind, setKind] = useState<'full' | 'direct2'>('full');
+  const [base, setBase] = useState<{ factory: string; direct2: boolean } | null>(null);
 
   const chain = network === 'ink' ? ink : forkChain;
   // Reads go through this site's own proxies: Ink mainnet reads via /rpc-ink, the fork via /rpc.
@@ -92,6 +96,16 @@ export function DeployTool() {
     };
   }, [pub, sender]);
 
+  // The deployment already on this network: with one and no Direct v2 yet, adding Direct v2 is the default.
+  useEffect(() => {
+    api<{ base: { factory: string; direct2: boolean } | null }>(undefined, `?network=${network}`)
+      .then(({ base: b }) => {
+        setBase(b);
+        setKind(b && !b.direct2 ? 'direct2' : 'full');
+      })
+      .catch(() => setBase(null));
+  }, [network]);
+
   // A plan kept on this PC (after a reload): show it and mark the steps the chain already has.
   useEffect(() => {
     if (!sender) return;
@@ -102,6 +116,7 @@ export function DeployTool() {
         const done = Math.max(0, Math.min(p.txs.length, nonce - p.startNonce));
         if (nonce < p.startNonce) return;
         setPlan(p);
+        setKind(p.kind ?? 'full');
         setOwner(p.owner);
         setTreasury(p.treasury);
         setSteps(p.txs.map((_, i) => (i < done ? 'done' : 'todo')));
@@ -173,8 +188,10 @@ export function DeployTool() {
     setBusy('prepare');
     setMsg('Foundry sedang mensimulasikan deploy di chain asli (tanpa mengirim apa pun). Biasanya 1–3 menit.');
     try {
-      const { plan: p } = await api<{ plan: Plan }>({ method: 'POST', body: { action: 'prepare', network, sender, owner, treasury } });
+      const { plan: p } = await api<{ plan: Plan }>({ method: 'POST', body: { action: 'prepare', network, sender, owner, treasury, kind } });
       setPlan(p);
+      setOwner(p.owner);
+      setTreasury(p.treasury);
       setSteps(p.txs.map(() => 'todo'));
       setHashes([]);
       setMsg('Simulasi berhasil. Periksa daftar di bawah, lalu mulai deploy.');
@@ -317,7 +334,8 @@ export function DeployTool() {
   const done = steps.filter((s) => s === 'done').length;
   const started = done > 0;
   const allDone = plan !== null && done === plan.txs.length;
-  const addrOk = ADDR.test(owner) && ADDR.test(treasury);
+  // Direct v2 keeps the factory's owner and treasury: nothing to type.
+  const addrOk = kind === 'direct2' || (ADDR.test(owner) && ADDR.test(treasury));
   // After the simulation the margin follows its estimate (3x the cost Foundry worked out at today's fees).
   const estimateWei = plan?.estimate ? (() => {
     try {
@@ -414,7 +432,43 @@ export function DeployTool() {
       </section>
 
       <section className="panel dp-sec">
-        <h2>3. Pemilik dan treasury</h2>
+        <h2>3. Yang di-deploy</h2>
+        <div className="dp-choice" role="radiogroup" aria-label="Yang di-deploy">
+          <button
+            type="button"
+            role="radio"
+            aria-checked={kind === 'direct2'}
+            className={kind === 'direct2' ? 'on' : ''}
+            disabled={!!busy || !!plan || !base || base.direct2}
+            onClick={() => setKind('direct2')}
+          >
+            <b>Tambah Direct v2 ($3K / $5K / $10K)</b>
+            <small>
+              {!base
+                ? 'Belum ada deployment di jaringan ini.'
+                : base.direct2
+                  ? 'Sudah terpasang.'
+                  : '3 kontrak baru (launcher, hook, staking) di samping yang lama. Koin lama, Curve, factory dan treasury tidak berubah.'}
+            </small>
+          </button>
+          <button type="button" role="radio" aria-checked={kind === 'full'} className={kind === 'full' ? 'on' : ''} disabled={!!busy || !!plan} onClick={() => setKind('full')}>
+            <b>Deploy lengkap (semua kontrak baru)</b>
+            <small>Hanya untuk jaringan yang belum punya INKING.</small>
+          </button>
+        </div>
+      </section>
+
+      {kind === 'direct2' ? (
+        <section className="panel dp-sec">
+          <h2>Pemilik dan treasury</h2>
+          <p className="dp-note">
+            Direct v2 memakai factory yang sudah ada (<span className="num">{base?.factory}</span>), jadi owner dan treasury tetap sama. Fee INKING dari koin
+            Direct v2 masuk ke treasury yang sama.
+          </p>
+        </section>
+      ) : (
+      <section className="panel dp-sec">
+        <h2>Pemilik dan treasury</h2>
         <label className="fld">
           <span>Owner (admin factory)</span>
           <input value={owner} disabled={!!plan && started} spellCheck={false} placeholder="0x…" onChange={(e) => setOwner(e.target.value.trim())} />
@@ -427,6 +481,7 @@ export function DeployTool() {
         <p className="dp-note">Menerima 1% dari setiap transaksi dan 2% saat koin dimahkotai.</p>
         {!addrOk && (owner || treasury) && <p className="dp-warn">Alamat harus 0x diikuti 40 karakter.</p>}
       </section>
+      )}
 
       <section className="panel dp-sec">
         <h2>4. Simulasi</h2>
@@ -473,7 +528,14 @@ export function DeployTool() {
             <label className="dp-agree">
               <input type="checkbox" checked={agreed} onChange={(e) => setAgreed(e.target.checked)} />
               <span>
-                Saya sudah cek: owner <b className="num">{owner}</b> dan treasury <b className="num">{treasury}</b>. Ada {plan.txs.length} transaksi untuk disetujui
+                {kind === 'direct2' ? (
+                  <>Saya mau menambah Direct v2 ($3K / $5K / $10K). Owner dan treasury tetap <b className="num">{owner}</b>. </>
+                ) : (
+                  <>
+                    Saya sudah cek: owner <b className="num">{owner}</b> dan treasury <b className="num">{treasury}</b>.{' '}
+                  </>
+                )}
+                Ada {plan.txs.length} transaksi untuk disetujui
                 {network === 'ink' ? ' di Rabby' : ''}.
               </span>
             </label>
@@ -497,6 +559,7 @@ export function DeployTool() {
       )}
 
       {network === 'ink' && account && <OwnerSettings provider={wallet?.provider ?? null} account={account} />}
+      {network === 'ink' && account && <ProtocolFees provider={wallet?.provider ?? null} account={account} />}
 
       {result && (
         <section className="panel dp-sec">

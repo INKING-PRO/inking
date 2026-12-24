@@ -9,6 +9,7 @@
   <a href="https://inking.pro">inking.pro</a> ·
   <a href="https://inking.pro/docs">Docs</a> ·
   <a href="https://inking.pro/launch">Launch a coin</a> ·
+  <a href="https://x.com/inkinggtech">X @inkinggtech</a> ·
   <a href="mailto:dev@inking.pro">dev@inking.pro</a>
 </p>
 
@@ -31,7 +32,7 @@ to whoever launched the coin, from the very first trade.
 | --- | --- |
 | **Launch** | One transaction creates the coin and opens its market. No launch fee. Fixed supply of 1,000,000,000; nobody can mint more. The creator may buy up to 5% in the same transaction. |
 | **Curve launch** | 800M coins sell on a constant-product curve priced in USDC. 90% of the USDC behind the curve is lent on Tydro (Ink's lending market) and earns interest. When the crown target is raised, the coin is **crowned**: its liquidity moves to a Uniswap v4 pool, locked for good. |
-| **Direct launch** | The whole supply goes straight into a Uniswap v4 pool at an opening market cap of $10K, $15K or $25K. Tradable in any Uniswap app from the first block. |
+| **Direct launch** | The whole supply goes straight into a Uniswap v4 pool at an opening market cap of $3K, $5K (default) or $10K. Tradable in any Uniswap app from the first block. |
 | **Fee (3%, USDC)** | 1.5% creator · 1.0% INKING · 0.5% stakers. Same split on the curve and on Uniswap (taken by our v4 hook). No transfer tax on the coin itself. |
 | **Staking** | Every coin with a Uniswap pool gets a staking pool. Stakers share 0.5% of every swap in USDC. No lock, unstake any time. |
 | **Reserve interest** | Curve coins only: 70% to the coin's Uniswap liquidity at the crown, 20% to the creator, 10% to INKING. |
@@ -49,15 +50,20 @@ All INKING contracts are source-verified on [Blockscout](https://explorer.inkonc
 | Contract | Address |
 | --- | --- |
 | Factory (Curve launches) | [`0x3ae9e233C5ec4AdDe013efC443466549624906ab`](https://explorer.inkonchain.com/address/0x3ae9e233C5ec4AdDe013efC443466549624906ab) |
-| Direct launcher | [`0xFe1b64A244b2d0D1fc8cb32006B4af14cA2d75fE`](https://explorer.inkonchain.com/address/0xFe1b64A244b2d0D1fc8cb32006B4af14cA2d75fE) |
-| Uniswap v4 hook | [`0xFa7cBAD08de0DA97AF515c06a5A0Cd7e8d6BA0cc`](https://explorer.inkonchain.com/address/0xFa7cBAD08de0DA97AF515c06a5A0Cd7e8d6BA0cc) |
-| Staking | [`0x8a9b6138340dFBcE690A53A40DFcB1Ab129BA86a`](https://explorer.inkonchain.com/address/0x8a9b6138340dFBcE690A53A40DFcB1Ab129BA86a) |
+| Direct launcher ($3K / $5K / $10K, since 2026-12-24) | [`0x3f42C47E2D8aeA58dE395aD82e1bD6c71f887f44`](https://explorer.inkonchain.com/address/0x3f42C47E2D8aeA58dE395aD82e1bD6c71f887f44) |
+| Uniswap v4 hook for those Direct coins | [`0x1dda0c4F2091b705adc13Be5f28ac8f6Fee0a0CC`](https://explorer.inkonchain.com/address/0x1dda0c4F2091b705adc13Be5f28ac8f6Fee0a0CC) |
+| Staking for those Direct coins | [`0xca08a52F9F709EA22Cd36f623D30b2c866788359`](https://explorer.inkonchain.com/address/0xca08a52F9F709EA22Cd36f623D30b2c866788359) |
+| First Direct launcher ($10K / $15K / $25K, 2026-12-22 to 12-24) | [`0xFe1b64A244b2d0D1fc8cb32006B4af14cA2d75fE`](https://explorer.inkonchain.com/address/0xFe1b64A244b2d0D1fc8cb32006B4af14cA2d75fE) |
+| Uniswap v4 hook (crowned coins and the first Direct coins) | [`0xFa7cBAD08de0DA97AF515c06a5A0Cd7e8d6BA0cc`](https://explorer.inkonchain.com/address/0xFa7cBAD08de0DA97AF515c06a5A0Cd7e8d6BA0cc) |
+| Staking (crowned coins and the first Direct coins) | [`0x8a9b6138340dFBcE690A53A40DFcB1Ab129BA86a`](https://explorer.inkonchain.com/address/0x8a9b6138340dFBcE690A53A40DFcB1Ab129BA86a) |
 | Migrator (moves a crowned coin to Uniswap) | [`0xC3763afFb556fB472e09F23630f5Cf67671ab8B8`](https://explorer.inkonchain.com/address/0xC3763afFb556fB472e09F23630f5Cf67671ab8B8) |
 | Curve template | [`0x271e78C877a1847c26F31845F72A0e86f63f6a48`](https://explorer.inkonchain.com/address/0x271e78C877a1847c26F31845F72A0e86f63f6a48) |
 
 Official Ink contracts used: USDC `0x2D270e6886d130D724215A266106e6832161EAEd`, Uniswap v4 PoolManager
 `0x360E68faCcca8cA495c1B759Fd9EEe466db9FB32`, Tydro pool `0x2816cf15F6d2A220E789aA011D5EE4eB6c47FEbA`.
-The same list is in [`packages/contracts/deployments/57073.json`](packages/contracts/deployments/57073.json).
+The same list is in [`packages/contracts/deployments/57073.json`](packages/contracts/deployments/57073.json). The second Direct
+stack (`direct2`, script `DeployDirectV2.s.sol`) uses the same factory and treasury; coins launched before it keep
+trading, paying and staking through the first hook and staking contract.
 
 ## Repository
 
@@ -101,5 +107,6 @@ See [LICENSE](LICENSE).
 
 - Website: [inking.pro](https://inking.pro)
 - Docs: [inking.pro/docs](https://inking.pro/docs)
+- X: [@inkinggtech](https://x.com/inkinggtech)
 - GitHub: [github.com/INKING-PRO](https://github.com/INKING-PRO)
 - Email: [dev@inking.pro](mailto:dev@inking.pro)

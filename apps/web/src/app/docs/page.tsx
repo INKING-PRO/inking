@@ -37,11 +37,20 @@ const EXPLORER = 'https://explorer.inkonchain.com/address/';
 const OURS: [string, string][] = deployment.chainId
   ? [
       ['Factory (Curve launches)', deployment.factory],
-      ...(deployment.directLauncher ? ([['Direct launcher', deployment.directLauncher]] as [string, string][]) : []),
+      ...(deployment.direct2
+        ? ([
+            ['Direct launcher ($3K / $5K / $10K openings)', deployment.direct2.directLauncher],
+            ['Uniswap v4 hook for those Direct coins', deployment.direct2.hook],
+            ['Staking for those Direct coins', deployment.direct2.stake],
+          ] as [string, string][])
+        : []),
       ['Curve template', deployment.curveImplementation],
-      ['Uniswap v4 hook', deployment.hook],
-      ['Staking', deployment.stake],
+      [deployment.direct2 ? 'Uniswap v4 hook (crowned coins and the first Direct coins)' : 'Uniswap v4 hook', deployment.hook],
+      [deployment.direct2 ? 'Staking (crowned coins and the first Direct coins)' : 'Staking', deployment.stake],
       ['Migrator (moves a crowned coin to Uniswap)', deployment.migrator],
+      ...(deployment.directLauncher
+        ? ([[deployment.direct2 ? 'First Direct launcher (2026-12-22 to 12-24, $10K / $15K / $25K)' : 'Direct launcher', deployment.directLauncher]] as [string, string][])
+        : []),
     ]
   : [];
 
@@ -113,7 +122,7 @@ export default function DocsPage() {
               <tr>
                 <td>Direct</td>
                 <td>
-                  The whole supply goes straight into a Uniswap v4 pool at an opening market cap of $10K, $15K or $25K. It trades in any Uniswap app from the first
+                  The whole supply goes straight into a Uniswap v4 pool at an opening market cap of $3K, $5K or $10K. It trades in any Uniswap app from the first
                   block and staking is open from day one. There is no curve reserve, so no Tydro interest.
                 </td>
               </tr>
@@ -138,25 +147,26 @@ export default function DocsPage() {
             </thead>
             <tbody>
               <tr>
+                <td className="num">$3,000</td>
+                <td className="num">$0.000003</td>
+                <td>about 24.4% of the supply</td>
+              </tr>
+              <tr>
+                <td className="num">$5,000 (default)</td>
+                <td className="num">$0.000005</td>
+                <td>about 16.2% of the supply</td>
+              </tr>
+              <tr>
                 <td className="num">$10,000</td>
                 <td className="num">$0.00001</td>
                 <td>about 8.8% of the supply</td>
-              </tr>
-              <tr>
-                <td className="num">$15,000 (default)</td>
-                <td className="num">$0.000015</td>
-                <td>about 6.1% of the supply</td>
-              </tr>
-              <tr>
-                <td className="num">$25,000</td>
-                <td className="num">$0.000025</td>
-                <td>about 3.7% of the supply</td>
               </tr>
             </tbody>
           </table>
           <p>
             A lower opening is cheaper and moves faster. A higher one is calmer and harder for snipers. The real opening price can sit up to about 2% from these numbers, because Uniswap prices move in fixed steps.
           </p>
+          <p>Direct coins launched before 24 December 2026 opened at $10K, $15K or $25K. They trade, pay fees and stake exactly as before.</p>
           <ul>
             <li>The liquidity is locked for good. The launch contract has no way to remove it, and nobody else owns it.</li>
             <li>The pool charges no Uniswap LP fee. Our hook takes the 3% in USDC on every swap, split the same way as on the curve.</li>

@@ -11,5 +11,11 @@
   "stake": "0x8a9b6138340dFBcE690A53A40DFcB1Ab129BA86a",
   "startBlock": 64374468,
   "treasury": "0x09CE8b64e3c459F08C4c0999C5bE9BD5343103c4",
-  "tydroPool": "0x2816cf15F6d2A220E789aA011D5EE4eB6c47FEbA"
+  "tydroPool": "0x2816cf15F6d2A220E789aA011D5EE4eB6c47FEbA",
+  "direct2": {
+    "directLauncher": "0x3f42C47E2D8aeA58dE395aD82e1bD6c71f887f44",
+    "hook": "0x1dda0c4F2091b705adc13Be5f28ac8f6Fee0a0CC",
+    "stake": "0xca08a52F9F709EA22Cd36f623D30b2c866788359",
+    "startBlock": 64633039
+  }
 }

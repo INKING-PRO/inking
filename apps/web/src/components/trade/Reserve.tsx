@@ -4,7 +4,7 @@ import { useReadContract } from 'wagmi';
 import { krakCurveAbi, krakV4HookAbi } from '@krakink/shared';
 import type { TokenRow } from '@/lib/api';
 import { usd } from '@/lib/format';
-import { deployment, LIVE } from '@/lib/net';
+import { LIVE, stackFor } from '@/lib/net';
 import { sampleClaimable } from '@/lib/sample';
 import { BrandLogo } from '../Logos';
 
@@ -17,7 +17,7 @@ export function Reserve({ token }: { token: TokenRow }) {
   const { data: earning } = useReadContract({ ...curve, functionName: 'yieldActive', query: on });
   const { data: curveFees } = useReadContract({ ...curve, functionName: 'creatorFees', query: on });
   const { data: hookFees } = useReadContract({
-    address: deployment.hook,
+    address: stackFor(token).hook,
     abi: krakV4HookAbi,
     functionName: 'creatorFees',
     args: [token.address],

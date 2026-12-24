@@ -7,7 +7,7 @@ import { krakFlexStakeAbi } from '@krakink/shared';
 import { cleanAmount, parseAmount } from '@/lib/amount';
 import type { TokenRow } from '@/lib/api';
 import { tokens, usd } from '@/lib/format';
-import { deployment, LIVE } from '@/lib/net';
+import { LIVE, stackFor } from '@/lib/net';
 import { sampleStaked } from '@/lib/sample';
 import { useTxRunner } from '@/lib/tx';
 import { SAMPLE_NOTE } from './CurveTrade';
@@ -23,7 +23,9 @@ export function Stake({ token }: { token: TokenRow }) {
   const { run, status, busy, setStatus } = tx;
   const parsed = parseAmount(amount, 18);
 
-  const stake = { address: deployment.stake, abi: krakFlexStakeAbi } as const;
+  // A coin of the second Direct launcher stakes in the second staking contract.
+  const stakeAt = stackFor(token).stake;
+  const stake = { address: stakeAt, abi: krakFlexStakeAbi } as const;
   const mine = { enabled: LIVE && !!me, refetchInterval: 5000 } as const;
   const { data: pool } = useReadContract({ ...stake, functionName: 'pools', args: [token.address], query: { enabled: LIVE, refetchInterval: 5000 } });
   const { data: position } = useReadContract({ ...stake, functionName: 'positions', args: me ? [token.address, me] : undefined, query: mine });
@@ -44,15 +46,15 @@ export function Stake({ token }: { token: TokenRow }) {
   function doStake() {
     if (wallet !== undefined && parsed > wallet) return setBlocked(`That is more than your balance (${tokens(wallet)} ${token.symbol}).`);
     run([
-      { label: `Approve ${token.symbol}`, address: token.address, abi: erc20Abi as Abi, functionName: 'approve', args: [deployment.stake, parsed] },
-      { label: 'Stake', address: deployment.stake, abi, functionName: 'stake', args: [token.address, parsed] },
+      { label: `Approve ${token.symbol}`, address: token.address, abi: erc20Abi as Abi, functionName: 'approve', args: [stakeAt, parsed] },
+      { label: 'Stake', address: stakeAt, abi, functionName: 'stake', args: [token.address, parsed] },
     ]).then((r) => r && setAmount(''));
   }
   function doUnstake() {
     if (staked !== undefined && parsed > staked) return setBlocked(`That is more than you have staked (${tokens(staked)} ${token.symbol}).`);
-    run([{ label: 'Unstake', address: deployment.stake, abi, functionName: 'unstake', args: [token.address, parsed] }]).then((r) => r && setAmount(''));
+    run([{ label: 'Unstake', address: stakeAt, abi, functionName: 'unstake', args: [token.address, parsed] }]).then((r) => r && setAmount(''));
   }
-  const doClaim = () => run([{ label: 'Claim rewards', address: deployment.stake, abi, functionName: 'claim', args: [token.address] }]);
+  const doClaim = () => run([{ label: 'Claim rewards', address: stakeAt, abi, functionName: 'claim', args: [token.address] }]);
 
   let note = 'Stakers share 0.5% of every swap on Uniswap, paid in USDC. No lock: unstake any time.';
   let kind: NoteKind | undefined;

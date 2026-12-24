@@ -16,7 +16,7 @@ import { cleanAmount, parseAmount } from '@/lib/amount';
 import { previewBuy, priceAt, principalAt, virtualQuoteFor } from '@/lib/curve';
 import { ethSwapStep, useEthQuote } from '@/lib/ethPay';
 import { mcap, mcapUnits, price, tokens, usd, usdShort } from '@/lib/format';
-import { deployment, GRADUATION_QUOTE, LIVE, MAX_DEV_BUY_TOKENS, TOTAL_SUPPLY } from '@/lib/net';
+import { deployment, directNow, GRADUATION_QUOTE, LIVE, MAX_DEV_BUY_TOKENS, TOTAL_SUPPLY } from '@/lib/net';
 import { uploadMeta } from '@/lib/meta';
 import { useTxRunner } from '@/lib/tx';
 import { statusKind, TxNote, type PayWith } from '@/components/trade/TradeForm';
@@ -26,8 +26,8 @@ const VOLUMES = [10_000, 100_000, 1_000_000] as const;
 const FIRST_BUYS = ['0', '50', '100', '250', '500'] as const;
 const FIRST_BUYS_ETH = ['0', '0.01', '0.05', '0.1', '0.25'] as const;
 const MAX_IMAGE = 2 * 1024 * 1024;
-/** Direct launch starting market caps (KrakDirectLauncher tiers 0, 1, 2), in USDC. */
-const TIERS = [10_000, 15_000, 25_000] as const;
+/** Direct launch starting market caps (KrakDirectLauncher v2 tiers 0, 1, 2), in USDC. */
+const TIERS = [3_000, 5_000, 10_000] as const;
 type Mode = 'CURVE' | 'DIRECT';
 /** KrakFactory.MAX_NAME_BYTES / MAX_SYMBOL_BYTES: the contract counts UTF-8 bytes, not characters. */
 const MAX_NAME_BYTES = 32;
@@ -169,7 +169,7 @@ export default function LaunchPage() {
   const [mode, setMode] = useState<Mode>('CURVE');
   const [tier, setTier] = useState(1);
   const direct = mode === 'DIRECT';
-  const directReady = !LIVE || !!deployment.directLauncher;
+  const directReady = !LIVE || !!directNow;
   const [firstPay, setFirstPay] = useState<PayWith>('USDC');
   const payEth = firstPay === 'ETH';
   const firstWei = payEth ? parseAmount(d.first, 18) : 0n;
@@ -245,7 +245,7 @@ export default function LaunchPage() {
     }
     const params = { name: d.name.trim(), symbol: d.symbol, metadataURI, initialBuyAmount: dev };
     // The contract that launches also pulls the USDC (launch fee, then the first buy), so it is the spender.
-    const target = direct ? deployment.directLauncher! : deployment.factory;
+    const target = direct ? directNow!.directLauncher : deployment.factory;
     const steps: Parameters<typeof run>[0] = [];
     if (payEth && dev > 0n) steps.push(ethSwapStep(firstWei, dev));
     if (pay > 0n) steps.push({ label: 'Approve USDC', address: deployment.quote, abi: erc20Abi as Abi, functionName: 'approve', args: [target, pay] });

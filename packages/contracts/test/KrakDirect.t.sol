@@ -68,6 +68,12 @@ abstract contract KrakDirectTestBase is KrakBase {
         return tokenIs0 ? (p192 >> 96) * SUPPLY >> 96 : (SUPPLY << 96) / (p192 >> 96);
     }
 
+    function test_tiersAreThreeFiveAndTenThousand() public view {
+        assertEq(direct.startMarketCap(0), 3_000 * USDC);
+        assertEq(direct.startMarketCap(1), 5_000 * USDC);
+        assertEq(direct.startMarketCap(2), 10_000 * USDC);
+    }
+
     function test_opensAtEachTierWithTheWholeSupplyLocked() public {
         for (uint8 tier; tier < 3; ++tier) {
             KrakToken token = _direct(creator, tier, 0);
@@ -103,12 +109,23 @@ abstract contract KrakDirectTestBase is KrakBase {
     }
 
     function test_creatorFirstBuyIsInTheLaunchAndCapped() public {
-        KrakToken token = _direct(creator, 1, 500 * USDC);
+        // 200 USDC at the 5,000 default buys about 3.7% of the supply, under the 5% cap.
+        KrakToken token = _direct(creator, 1, 200 * USDC);
         uint256 bought = token.balanceOf(creator);
         assertGt(bought, 0);
         assertLe(bought, direct.MAX_DEV_BUY_TOKENS());
         assertEq(usdc.balanceOf(address(direct)), 0, "nothing left behind");
-        assertEq(hook.creatorFees(address(token)), 7.5e6, "the first buy pays the 3% too");
+        assertEq(hook.creatorFees(address(token)), 3e6, "the first buy pays the 3% too");
+
+        // At the lowest tier (3,000) about 163 USDC already reaches 5%: 300 USDC is refused.
+        usdc.mint(alice, 300 * USDC);
+        vm.startPrank(alice);
+        usdc.approve(address(direct), 300 * USDC);
+        vm.expectRevert();
+        direct.launchDirect(
+            IKrakFactory.LaunchParams({name: "Low", symbol: "LOW", metadataURI: "", initialBuyAmount: 300 * USDC}), 0
+        );
+        vm.stopPrank();
 
         usdc.mint(bob, 20_000 * USDC);
         vm.startPrank(bob);

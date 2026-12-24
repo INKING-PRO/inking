@@ -14,7 +14,7 @@ import { CrownMeter } from '@/components/Market';
 import type { StakePool, TokenRow } from '@/lib/api';
 import { price, tokens, usd, usdShort } from '@/lib/format';
 import { useApi } from '@/lib/live';
-import { deployment, LIVE } from '@/lib/net';
+import { LIVE, stackFor } from '@/lib/net';
 
 const STEPS = [
   { icon: 'crown', title: 'A coin reaches Uniswap', text: 'A Curve coin when it is crowned, a Direct coin at launch. Its pool opens here.' },
@@ -31,8 +31,8 @@ export default function StakePage() {
   // Live: the connected wallet's stake and rewards come straight from the staking contract.
   const { data: reads } = useReadContracts({
     contracts: raw.flatMap((p) => [
-      { address: deployment.stake, abi: krakFlexStakeAbi as Abi, functionName: 'positions', args: [p.token.address, me] },
-      { address: deployment.stake, abi: krakFlexStakeAbi as Abi, functionName: 'pending', args: [p.token.address, me] },
+      { address: stackFor(p.token).stake, abi: krakFlexStakeAbi as Abi, functionName: 'positions', args: [p.token.address, me] },
+      { address: stackFor(p.token).stake, abi: krakFlexStakeAbi as Abi, functionName: 'pending', args: [p.token.address, me] },
     ]),
     query: { enabled: LIVE && !!me && raw.length > 0, refetchInterval: 6000 },
   });

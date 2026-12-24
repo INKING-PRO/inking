@@ -156,35 +156,52 @@ await send(bob, d.hook, krakV4HookAbi as Abi, 'claimProtocolFees');
 check((await bal(d.quote, d.treasury)) > treasuryUsdc, 'protocol fees reached the treasury');
 
 // 7. Direct launch: straight into a locked Uniswap v4 pool, first buy inside the launch, staking right away.
-let directToken: Address | undefined;
-if (d.directLauncher) {
-  const dl = d.directLauncher;
-  await send(creator, d.quote, erc20Abi, 'approve', [dl, 200n * U]);
-  const r = await send(creator, dl, krakDirectLauncherAbi as Abi, 'launchDirect', [
-    { name: 'E2E Direct', symbol: 'E2ED', metadataURI: '', initialBuyAmount: 200n * U },
+//    Every Direct stack: the first one, and the second ($3K / $5K / $10K, own hook and staking) when deployed.
+const directTokens: Address[] = [];
+const stacks = [
+  ...(d.directLauncher ? [{ name: 'direct v1', launcher: d.directLauncher, hook: d.hook, stake: d.stake }] : []),
+  ...(d.direct2 ? [{ name: 'direct v2', launcher: d.direct2.directLauncher, hook: d.direct2.hook, stake: d.direct2.stake }] : []),
+];
+if (stacks.length === 0) check(false, 'deployment has no directLauncher (redeploy with the current script)');
+for (const st of stacks) {
+  const mcap = await c.readContract({ address: st.launcher, abi: krakDirectLauncherAbi, functionName: 'startMarketCap', args: [1] });
+  await send(creator, d.quote, erc20Abi, 'approve', [st.launcher, 100n * U]);
+  const r = await send(creator, st.launcher, krakDirectLauncherAbi as Abi, 'launchDirect', [
+    { name: `E2E ${st.name}`, symbol: 'E2ED', metadataURI: '', initialBuyAmount: 100n * U },
     1,
   ]);
   const [dev] = parseEventLogs({ abi: krakDirectLauncherAbi, eventName: 'DirectLaunched', logs: r.logs });
-  directToken = dev!.args.token;
+  const directToken = dev!.args.token;
+  directTokens.push(directToken);
   const firstBuy = await bal(directToken, creator);
-  check(firstBuy > 0n && firstBuy <= 50_000_000n * 10n ** 18n, `direct launch at $15K with the creator's first buy: ${Number(firstBuy) / 1e18} tokens`);
+  check(
+    firstBuy > 0n && firstBuy <= 50_000_000n * 10n ** 18n,
+    `${st.name}: launch at $${Number(mcap / U).toLocaleString('en-US')} with the creator's first buy: ${Number(firstBuy) / 1e18} tokens`,
+  );
+  const registered = await c.readContract({ address: st.hook, abi: krakV4HookAbi, functionName: 'poolOf', args: [directToken] });
+  check(!/^0x0+$/.test(registered), `${st.name}: pool registered in its own hook`);
 
-  const dKey = krakPoolKey(directToken, d.quote, d.hook);
+  const dKey = krakPoolKey(directToken, d.quote, st.hook);
   const dQuoteIs0 = dKey.currency0.toLowerCase() === d.quote.toLowerCase();
-  const before = await c.readContract({ address: d.hook, abi: krakV4HookAbi, functionName: 'creatorFees', args: [directToken] });
+  const before = await c.readContract({ address: st.hook, abi: krakV4HookAbi, functionName: 'creatorFees', args: [directToken] });
   const now = BigInt((await c.getBlock()).timestamp);
   await send(bob, PERMIT2, permit2Abi as Abi, 'approve', [d.quote, UR, maxUint160, Number(now + 86400n)]);
   const swap = encodeExactInSingle({ key: dKey, zeroForOne: dQuoteIs0, amountIn: 1_000n * U, minAmountOut: 0n, deadline: now + 600n });
   await send(bob, UR, universalRouterAbi as Abi, 'execute', [swap.commands, swap.inputs, swap.deadline]);
-  const after = await c.readContract({ address: d.hook, abi: krakV4HookAbi, functionName: 'creatorFees', args: [directToken] });
-  check(after - before === 15n * U, 'direct buy via Universal Router paid exactly 1.5% (15 USDC) to the creator');
+  const after = await c.readContract({ address: st.hook, abi: krakV4HookAbi, functionName: 'creatorFees', args: [directToken] });
+  check(after - before === 15n * U, `${st.name}: buy via Universal Router paid exactly 1.5% (15 USDC) to the creator`);
 
   const bobTokens = await bal(directToken, bob);
-  await send(bob, directToken, erc20Abi, 'approve', [d.stake, maxUint256]);
-  await send(bob, d.stake, krakFlexStakeAbi as Abi, 'stake', [directToken, bobTokens]);
-  check((await c.readContract({ address: d.stake, abi: krakFlexStakeAbi, functionName: 'pools', args: [directToken] }))[0] === bobTokens, 'direct coin staked right away');
-} else {
-  check(false, 'deployment has no directLauncher (redeploy with the current script)');
+  await send(bob, directToken, erc20Abi, 'approve', [st.stake, maxUint256]);
+  await send(bob, st.stake, krakFlexStakeAbi as Abi, 'stake', [directToken, bobTokens]);
+  check((await c.readContract({ address: st.stake, abi: krakFlexStakeAbi, functionName: 'pools', args: [directToken] }))[0] === bobTokens, `${st.name}: staked right away`);
+
+  const creatorBefore = await bal(d.quote, creator);
+  await send(creator, st.hook, krakV4HookAbi as Abi, 'claimCreatorFees', [directToken]);
+  check((await bal(d.quote, creator)) - creatorBefore >= 15n * U, `${st.name}: creator claimed from its own hook`);
+  const treasuryBefore = await bal(d.quote, d.treasury);
+  await send(bob, st.hook, krakV4HookAbi as Abi, 'claimProtocolFees');
+  check((await bal(d.quote, d.treasury)) > treasuryBefore, `${st.name}: INKING's share reached the one treasury`);
 }
 
 // 8. Indexer.
@@ -195,9 +212,9 @@ try {
   const venues = new Set(t.trades?.map((x: { venue: string }) => x.venue));
   check(venues.has('CURVE') && venues.has('V4'), `indexer: ${t.trades?.length} trades on curve and v4`);
   check(BigInt(t.token?.yieldHarvested ?? 0) > 0n, 'indexer: yield recorded');
-  if (directToken) {
+  for (const directToken of directTokens) {
     const dt = await (await fetch(`${API}/tokens/${directToken}`)).json();
-    check(dt.token?.mode === 'DIRECT' && dt.trades?.length >= 2, `indexer: direct coin mode ${dt.token?.mode}, ${dt.trades?.length} trades`);
+    check(dt.token?.mode === 'DIRECT' && dt.trades?.length >= 2, `indexer: direct coin ${dt.token?.name} mode ${dt.token?.mode}, ${dt.trades?.length} trades`);
   }
   const s = await (await fetch(`${API}/stats`)).json();
   check(BigInt(s.creatorEarned) > 0n, `indexer: platform creator earnings ${Number(BigInt(s.creatorEarned)) / 1e6} USDC`);

@@ -397,8 +397,8 @@ for (const coin of live.filter((x) => x.target >= 1)) await v4Activity(coin.toke
 // Direct launches: straight into a locked Uniswap v4 pool at an opening market cap tier.
 const DIRECTS: (Coin & { tier: number })[] = [
   { name: 'Crest', symbol: 'CREST', about: 'Launched straight into Uniswap v4. No curve, no wait.', colors: ['#1e5ef0', '#79b0ff'], rings: 10, target: 0, creator: 6, dev: 300n, tier: 1 },
-  { name: 'Herald', symbol: 'HERALD', about: 'Announces the king. Opened at a calm $25K.', colors: ['#2c2f8f', '#5fdca4'], rings: 8, target: 0, creator: 7, dev: 0n, tier: 2 },
-  { name: 'Gilt', symbol: 'GILT', about: 'Thin gold on everything. Opened at $10K.', colors: ['#c98a12', '#ff9a6b'], rings: 12, target: 0, creator: 8, dev: 150n, tier: 0 },
+  { name: 'Herald', symbol: 'HERALD', about: 'Announces the king. Opened at a calm $10K.', colors: ['#2c2f8f', '#5fdca4'], rings: 8, target: 0, creator: 7, dev: 0n, tier: 2 },
+  { name: 'Gilt', symbol: 'GILT', about: 'Thin gold on everything. Opened at $3K.', colors: ['#c98a12', '#ff9a6b'], rings: 12, target: 0, creator: 8, dev: 150n, tier: 0 },
 ];
 if (d.directLauncher) {
   console.log('Direct launches...');

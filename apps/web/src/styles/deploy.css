@@ -177,3 +177,30 @@
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+.dp-fees {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.dp-fees li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 0;
+  border-top: 1px solid var(--line);
+}
+
+.dp-fees span {
+  font-weight: 600;
+}
+
+.dp-fees small {
+  display: block;
+  color: var(--text-3);
+  font-weight: 400;
+  overflow-wrap: anywhere;
+}
